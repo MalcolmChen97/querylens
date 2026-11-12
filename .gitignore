@@ -1,0 +1,37 @@
+# Dependencies and generated output
+node_modules/
+dist/
+playwright-report/
+test-results/
+coverage/
+*.tsbuildinfo
+*.local
+.DS_Store
+Thumbs.db
+
+# Local credentials and imported data
+.env
+.env.*
+*.pem
+*.key
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.zip
+
+# Local planning and handoff documents
+/PRODUCT.md
+/DESIGN.md
+/INCELEME.md
+/docs/PLAN.md
+/docs/UPGRADE-PLAN.md
+/docs/WORKLOAD-PLAN.md
+/docs/VALIDATION-1.0.md
+/docs/VALIDATION-1.1.md
+/docs/USER-REVIEW.md
+
+# Only documentation images used by the published README
+/docs/screenshots/*
+!/docs/screenshots/workload-results.png

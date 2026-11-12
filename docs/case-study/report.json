@@ -1,0 +1,555 @@
+{
+  "format": "querylens/workload-v1",
+  "id": "2dc78436-35a8-4e59-9fa1-75fb4259b874",
+  "createdAt": "2026-11-12T17:51:01.852Z",
+  "config": {
+    "experiment": "scenario",
+    "title": "Customer lookups and recent orders",
+    "scale": 50000,
+    "repetitions": 15,
+    "sql": "SELECT id FROM orders WHERE customer_id=:customer ORDER BY id",
+    "parameters": {
+      "customer": 42
+    },
+    "indexes": "CREATE INDEX idx_orders_customer ON orders(customer_id);",
+    "sessionOnly": true,
+    "workload": [
+      {
+        "id": "lookup",
+        "name": "Customer lookup",
+        "sql": "SELECT id, total_cents FROM orders WHERE customer_id=:customer ORDER BY id",
+        "cases": [
+          {
+            "id": "customer-42",
+            "label": "Customer 42",
+            "frequency": 60,
+            "parameters": {
+              "customer": 42
+            }
+          },
+          {
+            "id": "customer-999",
+            "label": "Customer 999",
+            "frequency": 20,
+            "parameters": {
+              "customer": 999
+            }
+          }
+        ]
+      },
+      {
+        "id": "recent",
+        "name": "Recent orders",
+        "sql": "SELECT id, created_at FROM orders ORDER BY created_at DESC, id DESC LIMIT :limit",
+        "cases": [
+          {
+            "id": "latest-100",
+            "label": "Latest 100",
+            "frequency": 20,
+            "parameters": {
+              "limit": 100
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "equivalent": true,
+  "cases": [
+    {
+      "queryId": "lookup",
+      "queryName": "Customer lookup",
+      "caseId": "customer-42",
+      "label": "Customer 42",
+      "frequency": 60,
+      "parameters": {
+        "customer": 42
+      },
+      "report": {
+        "format": "querylens/v2",
+        "id": "a5c4026e-60ad-4856-a6c4-afb0aa67311e",
+        "createdAt": "2026-11-12T17:51:01.337Z",
+        "config": {
+          "experiment": "scenario",
+          "title": "Customer lookup / Customer 42",
+          "scale": 50000,
+          "repetitions": 15,
+          "sql": "SELECT id, total_cents FROM orders WHERE customer_id=:customer ORDER BY id",
+          "parameters": {
+            "customer": 42
+          },
+          "indexes": "CREATE INDEX idx_orders_customer ON orders(customer_id);",
+          "sessionOnly": true
+        },
+        "environment": {
+          "sqlite": "3.54.1",
+          "sqljs": "1.16.0",
+          "userAgent": "Node v24.19.0 / win32; generated case study",
+          "seed": 5042,
+          "generator": "orders-v1"
+        },
+        "baseline": {
+          "samples": [
+            3.6653500000000463, 2.988200000000006, 2.392949999999985, 3.003949999999975,
+            2.119799999999998, 2.0958500000000413, 1.9992000000000303, 2.667599999999993,
+            2.172399999999982, 1.8161000000000058, 2.4028000000000134, 1.6300000000000523,
+            1.6357999999999606, 1.7773500000000126, 2.2479999999999905
+          ],
+          "stats": {
+            "median": 2.172399999999982,
+            "p95": 3.2023699999999957,
+            "q1": 1.907650000000018,
+            "q3": 2.5352000000000032,
+            "min": 1.6300000000000523,
+            "max": 3.6653500000000463
+          },
+          "batch": 2,
+          "plan": [
+            {
+              "id": 3,
+              "parent": 0,
+              "detail": "SCAN orders",
+              "kind": "scan",
+              "explanation": "SQLite scans a table or index. A scan may stop early, for example when LIMIT is satisfied."
+            }
+          ],
+          "bytes": 1728512
+        },
+        "candidate": {
+          "samples": [
+            0.13516249999999985, 0.17524374999999992, 0.11669218749999999, 0.10844062500000007,
+            0.07072031250000066, 0.06484375000000142, 0.06165468749999903, 0.11167656249999958,
+            0.0536390624999985, 0.05748906250000019, 0.03953593750000017, 0.04281718750000074,
+            0.03449843749999992, 0.06934531249999942, 0.06742968750000067
+          ],
+          "stats": {
+            "median": 0.06742968750000067,
+            "p95": 0.14718687499999983,
+            "q1": 0.055564062499999345,
+            "q3": 0.11005859374999982,
+            "min": 0.03449843749999992,
+            "max": 0.17524374999999992
+          },
+          "batch": 64,
+          "plan": [
+            {
+              "id": 4,
+              "parent": 0,
+              "detail": "SEARCH orders USING INDEX idx_orders_customer (customer_id=?)",
+              "kind": "search",
+              "explanation": "SQLite searches a subset of entries using the constraints shown in this node."
+            }
+          ],
+          "bytes": 2244608,
+          "buildMs": 28.945699999999988
+        },
+        "writes": null,
+        "equivalent": true,
+        "result": {
+          "columns": ["id", "total_cents"],
+          "rows": [
+            [25, 50012],
+            [36, 15250],
+            [2973, 56583],
+            [3110, 20288],
+            [4988, 33750],
+            [5425, 40407],
+            [8433, 70558],
+            [10238, 80014],
+            [10877, 6785],
+            [11523, 60201],
+            [14293, 32738],
+            [14365, 30654],
+            [14397, 8946],
+            [14926, 74007],
+            [15893, 73667],
+            [16248, 41809],
+            [16626, 32355],
+            [16899, 69931],
+            [20333, 46339],
+            [20666, 85847],
+            [21580, 37133],
+            [22248, 52685],
+            [23402, 39309],
+            [23878, 66947],
+            [24849, 15904],
+            [25039, 76654],
+            [25744, 45511],
+            [26230, 32721],
+            [26307, 9153],
+            [28009, 53095],
+            [28806, 9062],
+            [28907, 78031],
+            [29280, 20857],
+            [30136, 69647],
+            [30713, 57821],
+            [31891, 35701],
+            [34190, 96092],
+            [35193, 8437],
+            [36530, 24205],
+            [38135, 86012],
+            [38787, 5443],
+            [40682, 74557],
+            [42785, 14471],
+            [43364, 23633],
+            [44142, 82369],
+            [44508, 50901],
+            [44901, 38504],
+            [44945, 74327],
+            [45434, 29074],
+            [46656, 96742]
+          ],
+          "count": 51
+        },
+        "notes": [
+          "Warm in-memory SQLite/WASM. Timings include prepare, parameter binding, full stepping and finalize; they exclude row extraction, verification, data generation and index creation.",
+          "Alternating AB/BA pairs. Adaptive batches target 5 ms (maximum 128 queries per sample); displayed times are per query. p95 uses linear interpolation.",
+          "Equality compares column names and the complete row multiset, preserving duplicates, ignoring order. Use deterministic ORDER BY with LIMIT.",
+          "Write probes are not run for workload cases or uploaded databases. QueryLens does not invent inserts into an unknown schema.",
+          "p95 describes normalized batch samples, not individual-query tail latency. Different batch sizes and browser timer precision can influence the comparison.",
+          "Storage is page_count × page_size after ANALYZE, before insert probes. Index build timing excludes ANALYZE.",
+          "Automatic indexes are disabled in both variants. All original indexes remain; ANALYZE runs on both copies. A query plan is not an execution trace."
+        ]
+      }
+    },
+    {
+      "queryId": "lookup",
+      "queryName": "Customer lookup",
+      "caseId": "customer-999",
+      "label": "Customer 999",
+      "frequency": 20,
+      "parameters": {
+        "customer": 999
+      },
+      "report": {
+        "format": "querylens/v2",
+        "id": "45c86b23-cbf0-4315-b278-1a652f49f904",
+        "createdAt": "2026-11-12T17:51:01.595Z",
+        "config": {
+          "experiment": "scenario",
+          "title": "Customer lookup / Customer 999",
+          "scale": 50000,
+          "repetitions": 15,
+          "sql": "SELECT id, total_cents FROM orders WHERE customer_id=:customer ORDER BY id",
+          "parameters": {
+            "customer": 999
+          },
+          "indexes": "CREATE INDEX idx_orders_customer ON orders(customer_id);",
+          "sessionOnly": true
+        },
+        "environment": {
+          "sqlite": "3.54.1",
+          "sqljs": "1.16.0",
+          "userAgent": "Node v24.19.0 / win32; generated case study",
+          "seed": 5042,
+          "generator": "orders-v1"
+        },
+        "baseline": {
+          "samples": [
+            2.4107250000000136, 2.0852499999999736, 2.1519499999999994, 2.0736499999999864,
+            2.2886250000000246, 2.315999999999974, 2.4234749999999963, 1.9628999999999905,
+            1.9846000000000004, 2.442200000000014, 1.8967000000000098, 1.9713250000000357,
+            1.8887250000000222, 1.8865999999999872, 1.8816250000000423
+          ],
+          "stats": {
+            "median": 2.0736499999999864,
+            "p95": 2.4290925000000017,
+            "q1": 1.9298000000000002,
+            "q3": 2.3023124999999993,
+            "min": 1.8816250000000423,
+            "max": 2.442200000000014
+          },
+          "batch": 4,
+          "plan": [
+            {
+              "id": 3,
+              "parent": 0,
+              "detail": "SCAN orders",
+              "kind": "scan",
+              "explanation": "SQLite scans a table or index. A scan may stop early, for example when LIMIT is satisfied."
+            }
+          ],
+          "bytes": 1728512
+        },
+        "candidate": {
+          "samples": [
+            0.06322734375000039, 0.05378203124999992, 0.0793382812499992, 0.06543749999999982,
+            0.06986953125000106, 0.06981796874999979, 0.037750781249998866, 0.04575546875000036,
+            0.039440625000001006, 0.0352718749999994, 0.03936015624999989, 0.03830390625000035,
+            0.03785156250000021, 0.037334375000000364, 0.043404687500000705
+          ],
+          "stats": {
+            "median": 0.043404687500000705,
+            "p95": 0.07271015625000049,
+            "q1": 0.03807773437500028,
+            "q3": 0.0643324218750001,
+            "min": 0.0352718749999994,
+            "max": 0.0793382812499992
+          },
+          "batch": 128,
+          "plan": [
+            {
+              "id": 4,
+              "parent": 0,
+              "detail": "SEARCH orders USING INDEX idx_orders_customer (customer_id=?)",
+              "kind": "search",
+              "explanation": "SQLite searches a subset of entries using the constraints shown in this node."
+            }
+          ],
+          "bytes": 2244608,
+          "buildMs": 28.945699999999988
+        },
+        "writes": null,
+        "equivalent": true,
+        "result": {
+          "columns": ["id", "total_cents"],
+          "rows": [
+            [1425, 9564],
+            [1831, 61552],
+            [2551, 54167],
+            [3413, 83376],
+            [7333, 38235],
+            [7425, 64814],
+            [9499, 90891],
+            [9694, 38512],
+            [10454, 45700],
+            [10504, 90950],
+            [10578, 87545],
+            [12453, 89305],
+            [12832, 7715],
+            [14595, 94014],
+            [14897, 17642],
+            [19269, 37293],
+            [19539, 17833],
+            [19671, 61512],
+            [22496, 84763],
+            [24279, 37579],
+            [24515, 29237],
+            [24615, 66070],
+            [25530, 28631],
+            [25652, 37906],
+            [25755, 12920],
+            [25853, 82137],
+            [26471, 55327],
+            [30854, 37220],
+            [33342, 36870],
+            [33849, 72181],
+            [34743, 97871],
+            [35730, 68037],
+            [36659, 77688],
+            [41323, 52751],
+            [43474, 38315],
+            [43923, 55264],
+            [44246, 27103],
+            [44290, 42674],
+            [45683, 20523],
+            [47399, 37995],
+            [48057, 74832],
+            [49311, 75408],
+            [49314, 58062],
+            [49432, 7035]
+          ],
+          "count": 44
+        },
+        "notes": [
+          "Warm in-memory SQLite/WASM. Timings include prepare, parameter binding, full stepping and finalize; they exclude row extraction, verification, data generation and index creation.",
+          "Alternating AB/BA pairs. Adaptive batches target 5 ms (maximum 128 queries per sample); displayed times are per query. p95 uses linear interpolation.",
+          "Equality compares column names and the complete row multiset, preserving duplicates, ignoring order. Use deterministic ORDER BY with LIMIT.",
+          "Write probes are not run for workload cases or uploaded databases. QueryLens does not invent inserts into an unknown schema.",
+          "p95 describes normalized batch samples, not individual-query tail latency. Different batch sizes and browser timer precision can influence the comparison.",
+          "Storage is page_count × page_size after ANALYZE, before insert probes. Index build timing excludes ANALYZE.",
+          "Automatic indexes are disabled in both variants. All original indexes remain; ANALYZE runs on both copies. A query plan is not an execution trace."
+        ]
+      }
+    },
+    {
+      "queryId": "recent",
+      "queryName": "Recent orders",
+      "caseId": "latest-100",
+      "label": "Latest 100",
+      "frequency": 20,
+      "parameters": {
+        "limit": 100
+      },
+      "report": {
+        "format": "querylens/v2",
+        "id": "70f0733e-c949-474a-b42e-da34f78cd89e",
+        "createdAt": "2026-11-12T17:51:01.852Z",
+        "config": {
+          "experiment": "scenario",
+          "title": "Recent orders / Latest 100",
+          "scale": 50000,
+          "repetitions": 15,
+          "sql": "SELECT id, created_at FROM orders ORDER BY created_at DESC, id DESC LIMIT :limit",
+          "parameters": {
+            "limit": 100
+          },
+          "indexes": "CREATE INDEX idx_orders_customer ON orders(customer_id);",
+          "sessionOnly": true
+        },
+        "environment": {
+          "sqlite": "3.54.1",
+          "sqljs": "1.16.0",
+          "userAgent": "Node v24.19.0 / win32; generated case study",
+          "seed": 5042,
+          "generator": "orders-v1"
+        },
+        "baseline": {
+          "samples": [
+            4.810849999999959, 4.709349999999972, 4.393850000000043, 4.593349999999987,
+            4.387050000000045, 4.3691499999999905, 4.552099999999996, 4.6013000000000375,
+            4.984800000000064, 4.604350000000068, 4.269649999999956, 4.357300000000009,
+            4.570950000000039, 4.078300000000013, 4.607149999999933
+          ],
+          "stats": {
+            "median": 4.570950000000039,
+            "p95": 4.86303499999999,
+            "q1": 4.378100000000018,
+            "q3": 4.6057500000000005,
+            "min": 4.078300000000013,
+            "max": 4.984800000000064
+          },
+          "batch": 2,
+          "plan": [
+            {
+              "id": 4,
+              "parent": 0,
+              "detail": "SCAN orders",
+              "kind": "scan",
+              "explanation": "SQLite scans a table or index. A scan may stop early, for example when LIMIT is satisfied."
+            },
+            {
+              "id": 16,
+              "parent": 0,
+              "detail": "USE TEMP B-TREE FOR ORDER BY",
+              "kind": "sort",
+              "explanation": "An intermediate B-tree is used for sorting, grouping or distinct results."
+            }
+          ],
+          "bytes": 1728512
+        },
+        "candidate": {
+          "samples": [
+            4.635499999999865, 5.289199999999937, 4.218599999999924, 4.372899999999845,
+            4.492899999999963, 4.301799999999957, 4.8858000000000175, 4.457600000000184,
+            4.816199999999981, 4.566100000000006, 4.614299999999957, 4.39630000000011,
+            5.643200000000206, 4.5569000000000415, 4.497100000000046
+          ],
+          "stats": {
+            "median": 4.5569000000000415,
+            "p95": 5.395400000000017,
+            "q1": 4.426950000000147,
+            "q3": 4.725849999999923,
+            "min": 4.218599999999924,
+            "max": 5.643200000000206
+          },
+          "batch": 1,
+          "plan": [
+            {
+              "id": 4,
+              "parent": 0,
+              "detail": "SCAN orders",
+              "kind": "scan",
+              "explanation": "SQLite scans a table or index. A scan may stop early, for example when LIMIT is satisfied."
+            },
+            {
+              "id": 16,
+              "parent": 0,
+              "detail": "USE TEMP B-TREE FOR ORDER BY",
+              "kind": "sort",
+              "explanation": "An intermediate B-tree is used for sorting, grouping or distinct results."
+            }
+          ],
+          "bytes": 2244608,
+          "buildMs": 28.945699999999988
+        },
+        "writes": null,
+        "equivalent": true,
+        "result": {
+          "columns": ["id", "created_at"],
+          "rows": [
+            [49468, "2025-12-30"],
+            [49453, "2025-12-30"],
+            [47590, "2025-12-30"],
+            [47462, "2025-12-30"],
+            [47461, "2025-12-30"],
+            [47099, "2025-12-30"],
+            [44958, "2025-12-30"],
+            [44904, "2025-12-30"],
+            [44744, "2025-12-30"],
+            [44151, "2025-12-30"],
+            [43931, "2025-12-30"],
+            [43284, "2025-12-30"],
+            [42253, "2025-12-30"],
+            [41965, "2025-12-30"],
+            [41633, "2025-12-30"],
+            [41501, "2025-12-30"],
+            [40814, "2025-12-30"],
+            [40745, "2025-12-30"],
+            [40238, "2025-12-30"],
+            [40011, "2025-12-30"],
+            [39516, "2025-12-30"],
+            [38476, "2025-12-30"],
+            [38410, "2025-12-30"],
+            [36888, "2025-12-30"],
+            [35596, "2025-12-30"],
+            [35534, "2025-12-30"],
+            [34823, "2025-12-30"],
+            [31975, "2025-12-30"],
+            [31710, "2025-12-30"],
+            [31494, "2025-12-30"],
+            [30999, "2025-12-30"],
+            [30931, "2025-12-30"],
+            [29931, "2025-12-30"],
+            [28359, "2025-12-30"],
+            [27689, "2025-12-30"],
+            [26907, "2025-12-30"],
+            [25824, "2025-12-30"],
+            [24050, "2025-12-30"],
+            [23543, "2025-12-30"],
+            [19687, "2025-12-30"],
+            [19543, "2025-12-30"],
+            [18466, "2025-12-30"],
+            [15008, "2025-12-30"],
+            [13988, "2025-12-30"],
+            [13196, "2025-12-30"],
+            [13195, "2025-12-30"],
+            [13188, "2025-12-30"],
+            [13124, "2025-12-30"],
+            [12925, "2025-12-30"],
+            [12523, "2025-12-30"]
+          ],
+          "count": 100
+        },
+        "notes": [
+          "Warm in-memory SQLite/WASM. Timings include prepare, parameter binding, full stepping and finalize; they exclude row extraction, verification, data generation and index creation.",
+          "Alternating AB/BA pairs. Adaptive batches target 5 ms (maximum 128 queries per sample); displayed times are per query. p95 uses linear interpolation.",
+          "Equality compares column names and the complete row multiset, preserving duplicates, ignoring order. Use deterministic ORDER BY with LIMIT.",
+          "Write probes are not run for workload cases or uploaded databases. QueryLens does not invent inserts into an unknown schema.",
+          "p95 describes normalized batch samples, not individual-query tail latency. Different batch sizes and browser timer precision can influence the comparison.",
+          "Storage is page_count × page_size after ANALYZE, before insert probes. Index build timing excludes ANALYZE.",
+          "Automatic indexes are disabled in both variants. All original indexes remain; ANALYZE runs on both copies. A query plan is not an execution trace."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "frequency": 100,
+    "weightedBaseline": 263.2359999999994,
+    "weightedCandidate": 96.05187500000088,
+    "baseline": 2.632359999999994,
+    "candidate": 0.9605187500000087,
+    "ratio": 2.740560764690924
+  },
+  "costs": {
+    "baselineBytes": 1728512,
+    "candidateBytes": 2244608,
+    "buildMs": 28.945699999999988
+  },
+  "notes": [
+    "One source snapshot; candidate indexes built once. Each case is verified and measured independently using the single-query protocol.",
+    "Weighted means = sum(case median × declared frequency) / sum(frequencies). Weighted sums are estimates from isolated warm measurements, not actual workload wall-clock time or production throughput.",
+    "No aggregate ratio is reported if any case errors or returns different results. Inspect each case before interpreting an aggregate.",
+    "Write probes are not performed for workloads. All cases share the worker’s 30-second total budget; timeout or cancellation yields no completed workload report."
+  ]
+}

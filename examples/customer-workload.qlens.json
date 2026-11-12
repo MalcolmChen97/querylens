@@ -1,0 +1,59 @@
+{
+  "format": "querylens/scenario-v1",
+  "source": {
+    "kind": "sample",
+    "generator": "orders-v1",
+    "seed": 5042,
+    "scale": 50000
+  },
+  "settings": {
+    "title": "Customer lookups and recent orders",
+    "sql": "SELECT id FROM orders WHERE customer_id=:customer ORDER BY id",
+    "indexes": "CREATE INDEX idx_orders_customer ON orders(customer_id);",
+    "scale": 50000,
+    "repetitions": 15,
+    "parameters": {
+      "customer": 42
+    },
+    "workload": [
+      {
+        "id": "lookup",
+        "name": "Customer lookup",
+        "sql": "SELECT id, total_cents FROM orders WHERE customer_id=:customer ORDER BY id",
+        "cases": [
+          {
+            "id": "customer-42",
+            "label": "Customer 42",
+            "frequency": 60,
+            "parameters": {
+              "customer": 42
+            }
+          },
+          {
+            "id": "customer-999",
+            "label": "Customer 999",
+            "frequency": 20,
+            "parameters": {
+              "customer": 999
+            }
+          }
+        ]
+      },
+      {
+        "id": "recent",
+        "name": "Recent orders",
+        "sql": "SELECT id, created_at FROM orders ORDER BY created_at DESC, id DESC LIMIT :limit",
+        "cases": [
+          {
+            "id": "latest-100",
+            "label": "Latest 100",
+            "frequency": 20,
+            "parameters": {
+              "limit": 100
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
