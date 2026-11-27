@@ -18,13 +18,13 @@ export function WorkloadEditor({
   const query = queries.find((item) => item.id === selected) ?? queries[0];
   const update = (next: WorkloadQuery) =>
     change(queries.map((item) => (item.id === query.id ? next : item)));
-  const caseJson =
-    drafts[query.id] ??
-    JSON.stringify(
-      query.cases.map(({ label, frequency, parameters }) => ({ label, frequency, parameters })),
-      null,
-      2,
-    );
+  const caseJson = Object.hasOwn(drafts, query.id)
+    ? drafts[query.id]
+    : JSON.stringify(
+        query.cases.map(({ label, frequency, parameters }) => ({ label, frequency, parameters })),
+        null,
+        2,
+      );
   function editCases(value: string) {
     setDrafts((old) => ({ ...old, [query.id]: value }));
     const nextErrors = { ...errors };
@@ -32,7 +32,7 @@ export function WorkloadEditor({
       const parsed = JSON.parse(value);
       if (!Array.isArray(parsed) || !parsed.length || parsed.length > 8)
         throw new Error('Use a JSON array of one to eight cases.');
-      update({ ...query, cases: parsed.map((item, i) => ({ ...item, id: `${query.id}-${i}` })) });
+      update({ ...query, cases: parsed.map((item, i) => ({ ...item, id: `case-${i + 1}` })) });
       delete nextErrors[query.id];
     } catch (error) {
       nextErrors[query.id] = error instanceof Error ? error.message : 'Invalid cases JSON.';
@@ -112,7 +112,7 @@ export function WorkloadEditor({
             spellCheck={false}
             value={caseJson}
             onChange={(event) => editCases(event.target.value)}
-            aria-invalid={Boolean(errors[query.id])}
+            aria-invalid={Object.hasOwn(errors, query.id)}
             aria-describedby="case-help"
           />
         </label>
@@ -121,7 +121,7 @@ export function WorkloadEditor({
         Bind with :name. Each case supplies a label, a positive frequency and a parameters object.
         Use text + CAST(:name AS INTEGER) for exact 64-bit inputs.
       </p>
-      {errors[query.id] && (
+      {Object.hasOwn(errors, query.id) && (
         <p className="notice error" role="alert">
           {errors[query.id]}
         </p>

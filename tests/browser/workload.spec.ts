@@ -2,6 +2,27 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 
+test('linked case study previews the pinned workload and connects each impact to its plan', async ({
+  page,
+}) => {
+  await page.goto('/?example=customer-workload');
+  await expect(page.getByRole('region', { name: 'Scenario preview' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Workload report' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Apply scenario' }).click();
+  await page.getByRole('button', { name: /Run comparison/ }).click();
+  const impact = page.locator('.workload-impact');
+  await impact.locator('summary').click({ timeout: 35000 });
+  const changes = page.locator('.plan-changes');
+  await changes.locator('summary').click();
+  await expect(changes).toContainText('SCAN orders');
+  await expect(changes).toContainText('idx_orders_customer');
+  await impact.getByRole('button', { name: 'Recent orders / Latest 100' }).click();
+  await expect(page.locator('.plan-change-note')).toContainText('same operations');
+  await expect(page.locator('.selected-case')).toContainText('Latest 100');
+  await page.setViewportSize({ width: 320, height: 760 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Dataset', exact: true }).selectOption('10000');

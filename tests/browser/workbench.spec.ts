@@ -129,6 +129,8 @@ test('100k scale, 25 pairs and an empty index comparison work', async ({ page })
 test('keyboard operation and accessibility checks pass on workspace, report and references', async ({
   page,
 }) => {
+  const skip = page.getByRole('link', { name: 'Skip to workspace' });
+  await skip.waitFor({ state: 'attached' });
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to workspace' })).toBeFocused();
   await page.keyboard.press('Enter');

@@ -1,27 +1,48 @@
 # QueryLens
 
 [![Checks](https://github.com/emreedonmez/querylens/actions/workflows/checks.yml/badge.svg)](https://github.com/emreedonmez/querylens/actions/workflows/checks.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A browser-based SQLite workbench for comparing query plans, result correctness and index trade-offs on your own data. SQLite runs locally in WebAssembly; imported files stay in your browser session.
+**Does this index pay for itself?** QueryLens runs the same SQLite workload on two copies of a database, builds candidate indexes on one copy, and checks that both return the same rows. The report shows which query plans changed, which queries gained or lost time, and how many warm reads it would take to recover the index build cost at the specified mix.
 
-**[Open QueryLens](https://emreedonmez.github.io/querylens/)** · [Reproducible case study](docs/case-study/README.md) · [Measurement protocol](docs/MEASUREMENT.md)
+[Open the workbench](https://emreedonmez.github.io/querylens/) · [Try the 50,000-order example](https://emreedonmez.github.io/querylens/?example=customer-workload) · [Read the measured case study](docs/case-study/README.md)
 
-![Workload results with verified cases and query plans](docs/screenshots/workload-results.png)
+![A three-case workload showing each query's contribution, the estimated build payback, and the change from a scan to an indexed search](docs/screenshots/workload-results.png)
 
-## What it does
+## Try an index decision
 
-- **Use your own data.** Import SQLite databases or preview and convert CSV/TSV files. Add multiple datasets as tables and download a database copy.
-- **Compare index changes.** Keep the baseline intact, build candidate indexes on an independent copy and inspect both actual SQLite query plans.
-- **Check correctness before speed.** Compare complete bounded result multisets, preserving duplicates, blobs and exact 64-bit INTEGER values.
-- **Measure a workload.** Run parameterized queries with explicit case frequencies. Inspect each case and a weighted summary; failed or mismatched cases prevent an aggregate claim.
-- **Keep experiments reproducible.** Export versioned scenarios, source fingerprints, raw samples and JSON/Markdown reports. Loading a scenario requires review and never starts execution automatically.
+Open the linked example, select **Apply scenario**, then **Run comparison**. The sample contains 50,000 orders, two customer lookups and a query for the 100 most recent orders. All three share a candidate index on `orders(customer_id)`.
 
-No backend, account, API key, telemetry or runtime CDN is required. Uploaded files are never overwritten. File-based queries, reports and scenario settings remain session-only; reload clears them. Only sample-only single-query drafts and report previews may persist in local storage. See [Security and privacy](SECURITY.md).
+1. In **Index impact**, select a customer lookup. Open **Plan changes** to see the scan SQLite replaced with an index search.
+2. Select **Recent orders / Latest 100**. Its sort uses a different column. Compare its plan and contribution with the lookups.
+3. Change a case frequency and run again. The weighted result now describes your chosen mix. **JSON** exports the raw measurements and **Markdown** exports a readable report.
 
-## Quick start
+The [recorded experiment](docs/case-study/report.json) includes the environment, plans and samples. Its declared frequencies are illustrative. Timings will vary on your machine.
 
-Use Node.js **24 LTS** (minimum 22.12), npm and a current WebAssembly-capable browser.
+## Bring your own data
+
+Use **Import data** to open a standalone SQLite database or preview a CSV/TSV dataset. Existing indexes are present on both database copies. You can append a dataset as a table and save the resulting SQLite file. Original files stay untouched.
+
+| Input             | Supported scope                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite            | Up to 25 MiB and 100 tables or views. Use a checkpointed file with all committed data in the main database.                            |
+| UTF-8 CSV / TSV   | Up to 10 MiB, 100,000 records, 128 columns and 2 million cells. Review delimiter, column types and empty-field handling before import. |
+| Single comparison | One read-only `SELECT` or `WITH` query and up to four candidate indexes. Build simple, composite or restricted partial indexes.        |
+| Workload          | Up to eight queries, eight parameter cases per query and 24 cases in total. Each case has named bindings and an execution frequency.   |
+
+SQLite runs in WebAssembly inside a disposable browser worker. Imported data and file-based reports stay in session memory. Scenario files contain settings and a source fingerprint. Replaying a file-based scenario requires the matching database. Review SQL, parameter values and downloaded reports before sharing them. [Security and privacy](SECURITY.md)
+
+## Read the evidence
+
+- **Correctness.** Compare complete result multisets within the verification budget, preserving duplicates, blobs and large SQLite INTEGER values. A failed or mismatched workload case suppresses aggregate estimates.
+- **Plans.** Inspect the raw SQLite plan trees and a count of added or removed operations. The comparison ignores planner node renumbering and flags order or nesting changes when the operations match.
+- **Timing and cost.** After warm-up and calibration, alternate baseline and candidate runs. Inspect per-case medians, raw samples, storage and build cost. The payback estimate covers warm reads at the declared frequencies. Write maintenance, durable I/O and concurrency require separate measurements.
+- **Reproducibility.** Save SQL, parameters, indexes and source identity in a versioned scenario. The bundled sample pins the generator, seed and scale. Reports record the engine version and measurement settings.
+
+[Measurement protocol and formulas](docs/MEASUREMENT.md) · [Example scenario](examples/customer-workload.qlens.json)
+
+## Run locally
+
+Use Node.js 24 or a supported version from 22.12 onward.
 
 ```sh
 git clone https://github.com/emreedonmez/querylens.git
@@ -30,52 +51,11 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. To inspect the production build:
+Open the URL printed by Vite. On Windows, `OPEN-QUERYLENS.cmd` can install dependencies, build the app and open a local preview. To build manually, run `npm run build` followed by `npm run preview`.
 
-```sh
-npm run build
-npm run preview
-```
+## Architecture and tests
 
-Windows users can also run `OPEN-QUERYLENS.cmd` to install dependencies if needed and open a local production build. Close its terminal to stop the server.
-
-## First experiment
-
-1. Open **Load scenario** and select [customer-workload.qlens.json](examples/customer-workload.qlens.json).
-2. Review and apply the scenario. It generates 50,000 deterministic sample orders; no database download is required.
-3. Run the comparison, then inspect the verified cases, weighted measurements and selected case's plans.
-4. Read the [case study](docs/case-study/README.md) to see why a customer index helps one access pattern while leaving another largely unchanged.
-
-For your own files, select **Import data**. Review CSV types and empty-field handling before importing, select a table in the schema browser and edit the generated query. Add indexes manually or use **Build index**. Ctrl/Cmd+Enter runs a comparison; Escape cancels it.
-
-| Input                               | Limit                                                       | Notes                                                                                                                 |
-| ----------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| SQLite `.db`, `.sqlite`, `.sqlite3` | 25 MiB; 100 tables/views                                    | Standalone, checkpointed files. Existing indexes remain on both copies.                                               |
-| UTF-8 CSV / TSV                     | 10 MiB; 100,000 records; 128 columns; 2 million cells       | Preview delimiter, names, types and NULL handling. Leading-zero identifiers and unsafe-size integers default to TEXT. |
-| Queries and indexes                 | One read-only `SELECT`/`WITH`; up to four candidate indexes | Simple column indexes and restricted partial predicates; no schema-changing queries.                                  |
-| Workload                            | Eight queries; eight cases per query; 24 total cases        | Named `:parameters`, positive integer frequencies and one 30-second operation budget.                                 |
-
-Parameters accept text, null and finite safe numbers. For an exact 64-bit input, bind a decimal string and use `CAST(:id AS INTEGER)`. Result verification is bounded to 100,000 rows and 12 million serialized characters; reports retain up to 50 preview rows. Encrypted databases, WAL sidecars, SQL dumps, remote connections and unavailable SQLite extensions are unsupported.
-
-## How comparisons work
-
-```mermaid
-flowchart LR
-    F[SQLite or CSV] --> I[Validate and import]
-    I --> S[Session database snapshot]
-    S --> A[Baseline copy]
-    S --> B[Candidate copy and indexes]
-    A --> V[Verify result multisets]
-    B --> V
-    V --> M[Alternate baseline and candidate measurements]
-    M --> R[Plans, samples and reports]
-```
-
-React and TypeScript provide the interface; independent engine modules handle imports, SQL validation, execution and statistics. Disposable workers isolate synchronous SQLite/WASM execution and allow cancellation by termination. Each comparison uses fresh database copies, refreshes planner statistics and alternates measurement order after warm-up and calibration.
-
-Measurements include query preparation, binding, stepping and finalization. They describe **warm, in-memory SQLite/WASM**, with no claim about production disk I/O, concurrency, network latency or durable commits. Workload summaries use declared frequencies and independent case medians. See the [full protocol](docs/MEASUREMENT.md) before interpreting results.
-
-## Development and validation
+React and TypeScript handle editing, file selection and report display. The [engine](src/engine) handles schema inspection, bound SQL execution and paired measurements. The [worker client](src/workerClient.ts) enforces a 30-second wall-clock limit and cancels synchronous SQLite work by terminating its worker.
 
 ```sh
 npm run check
@@ -85,12 +65,6 @@ node scripts/check-subpath.mjs
 npm run format:check
 ```
 
-The test suite exercises real SQLite execution, import boundaries, exact integers, parameter binding, result verification, workload aggregation, scenario replay, cancellation and timeouts. Playwright runs the production build in Chromium and WebKit, including file inputs, downloads, keyboard access, accessibility checks and responsive layouts down to 320px. See the [validation record](docs/VALIDATION.md) for the observed coverage and its limits.
+GitHub Actions builds a clean checkout, exercises the production bundle in Chromium and WebKit, verifies the worker and WASM under a repository subdirectory, and deploys the tested build to Pages. To regenerate the documented Node/WASM case study, run `node scripts/case-study.mjs`. [Workflow results](https://github.com/emreedonmez/querylens/actions/workflows/checks.yml)
 
-GitHub Actions runs the checks on pushes and pull requests. Successful pushes to `main` publish the tested static build to GitHub Pages. For another static host, serve `dist/` over HTTPS, including bundled workers and the `.wasm` asset with `application/wasm`. A `file://` page cannot run the application.
-
-To regenerate the documented Node/WASM experiment, run `node scripts/case-study.mjs`. This replaces the example scenario, raw report and case-study document with a new measured run; timings will vary.
-
-## License
-
-[MIT](LICENSE). Runtime attributions are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `public/legal/`. Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md); security and data-handling details are in [SECURITY.md](SECURITY.md).
+[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md)

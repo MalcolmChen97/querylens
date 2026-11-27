@@ -1,9 +1,10 @@
-import type { Cell, ComparisonReport, RunConfig } from './types';
+import type { Cell, ComparisonReport, Measurement, PlanNode, RunConfig } from './types';
 import { isWorkloadReport } from './types';
+import { workloadImpact } from './engine/impact';
 import { encodeJson, decodeJson } from './codec';
 
 export const formatMs = (value: number): string =>
-  value < 0.001 ? '<0.001' : value < 1 ? value.toFixed(3) : value.toFixed(2);
+  value === 0 ? '0' : value < 0.001 ? '<0.001' : value < 1 ? value.toFixed(3) : value.toFixed(2);
 export const formatBytes = (bytes: number): string =>
   bytes < 1024
     ? `${bytes} B`
@@ -22,45 +23,70 @@ export const sameConfig = (a: RunConfig, b: RunConfig): boolean =>
 export const serialize = (value: unknown): string => encodeJson(value, true);
 export const parseStored = decodeJson;
 
+function inlineText(text: string): string {
+  return text
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[!-/:-@[-\x60{-~]/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+function fenced(text: string, language: string): string {
+  let width = 4;
+  for (const match of text.matchAll(/~+/g)) width = Math.max(width, match[0].length + 1);
+  const fence = '~'.repeat(width);
+  return `${fence}${language}\n${text}\n${fence}`;
+}
+
 export function markdown(report: ComparisonReport): string {
   if (isWorkloadReport(report)) {
     const summary = report.summary;
+    const impact = workloadImpact(report);
+    const impactText = impact
+      ? [
+          '## Index impact',
+          '',
+          ...impact.cases.map(
+            (row) =>
+              `- ${inlineText(row.name)} — ${Math.abs(row.savedMs).toFixed(3)} ms ${row.savedMs < 0 ? 'added' : 'saved'} per declared mix`,
+          ),
+          ...(impact.payback === null
+            ? []
+            : [
+                `Estimated build cost recovery: ${impact.payback} warm reads at this mix, excluding writes and ANALYZE.`,
+              ]),
+          '',
+          '',
+        ].join('\n')
+      : '';
     return (
-      `# QueryLens workload: ${report.config.title}\n\nRecorded: ${report.createdAt}\n\n${summary ? `Weighted mean baseline: ${summary.baseline} ms; candidate: ${summary.candidate} ms. Declared frequency total: ${summary.frequency}.` : 'Aggregate unavailable: a case failed or returned different results.'}\n\n${report.notes.map((note) => '- ' + note).join('\n')}\n\n` +
+      `# QueryLens workload: ${inlineText(report.config.title)}\n\nRecorded: ${report.createdAt}\n\n${summary ? `Weighted mean baseline: ${summary.baseline} ms; candidate: ${summary.candidate} ms. Declared frequency total: ${summary.frequency}.` : 'Aggregate unavailable: a case failed or returned different results.'}\n\n${report.notes.map((note) => '- ' + note).join('\n')}\n\n` +
+      impactText +
       report.cases
         .map(
           (item) =>
-            `## ${item.queryName} / ${item.label}\n\nFrequency: ${item.frequency}\n\n${item.report ? markdown(item.report) : 'Error: ' + item.error}`,
+            `## ${inlineText(item.queryName)} / ${inlineText(item.label)}\n\nFrequency: ${item.frequency}\n\n${item.report ? markdown(item.report) : 'Error: ' + inlineText(item.error ?? '')}`,
         )
         .join('\n\n')
     );
   }
   const { baseline: a, candidate: b, config: c } = report;
-  // Four tildes fence arbitrary SQL without interpreting backticks as Markdown.
-  return `# QueryLens experiment: ${c.title.replace(/[\r\n]/g, ' ')}
+  return `# QueryLens experiment: ${inlineText(c.title)}
 
 Recorded: ${report.createdAt}  
 Result equivalence: **${report.equivalent ? 'equal row multisets' : 'MISMATCH — no valid speedup claim'}**  
 SQLite ${report.environment.sqlite} / sql.js ${report.environment.sqljs}  
-${report.source ? `Source: ${report.source.name} (${report.source.kind}, ${report.source.bytes} bytes)  \nSHA-256: ${report.source.id}` : `Orders: ${c.scale.toLocaleString('en-US')} · seed ${report.environment.seed} · generator ${report.environment.generator}`}
+${report.source ? `Source: ${inlineText(report.source.name)} (${report.source.kind}, ${report.source.bytes} bytes)  \nSHA-256: ${report.source.id}` : `Orders: ${c.scale.toLocaleString('en-US')} · seed ${report.environment.seed} · generator ${report.environment.generator}`}
 
 ## SQL
 
-~~~~sql
-${c.sql}
-~~~~
+${fenced(c.sql, 'sql')}
 
 ## Candidate indexes
 
-~~~~sql
-${c.indexes || '-- No added indexes'}
-~~~~
+${fenced(c.indexes || '-- No added indexes', 'sql')}
 
 ## Bound parameters
 
-~~~~json
-${serialize(c.parameters ?? {})}
-~~~~
+${fenced(serialize(c.parameters ?? {}), 'json')}
 
 ## Measurements
 
@@ -79,14 +105,10 @@ Rows returned: ${report.result.count}. Read samples per variant: ${c.repetitions
 ## Query plans
 
 Baseline:
-~~~~text
-${a.plan.map((n) => `${n.id} [parent ${n.parent}] ${n.detail}`).join('\n')}
-~~~~
+${fenced(a.plan.map((n) => `${n.id} [parent ${n.parent}] ${n.detail}`).join('\n'), 'text')}
 
 Candidate:
-~~~~text
-${b.plan.map((n) => `${n.id} [parent ${n.parent}] ${n.detail}`).join('\n')}
-~~~~
+${fenced(b.plan.map((n) => `${n.id} [parent ${n.parent}] ${n.detail}`).join('\n'), 'text')}
 
 ## Raw read samples (ms/query)
 
@@ -98,7 +120,7 @@ Candidate: ${b.samples.join(', ')}
 
 ${report.notes.map((note) => `- ${note}`).join('\n')}
 
-Browser: ${report.environment.userAgent}
+Browser: ${inlineText(report.environment.userAgent)}
 
 The JSON report contains the complete measurement record and the first 50 result rows. Measurements are machine-specific, not universal performance claims.
 `;
@@ -119,6 +141,20 @@ export function downloadReport(report: ComparisonReport, kind: 'json' | 'md'): v
 export function isReport(value: unknown): value is ComparisonReport {
   if (!value || typeof value !== 'object') return false;
   const report = value as ComparisonReport;
+  const config = report.config;
+  if (
+    !config ||
+    typeof config.title !== 'string' ||
+    typeof config.indexes !== 'string' ||
+    typeof config.experiment !== 'string' ||
+    ![10000, 50000, 100000].includes(config.scale) ||
+    ![7, 15, 25].includes(config.repetitions) ||
+    typeof report.createdAt !== 'string' ||
+    typeof report.equivalent !== 'boolean' ||
+    !Array.isArray(report.notes) ||
+    !report.notes.every((note) => typeof note === 'string')
+  )
+    return false;
   if (report.format === 'querylens/workload-v1')
     return (
       typeof report.id === 'string' &&
@@ -127,8 +163,10 @@ export function isReport(value: unknown): value is ComparisonReport {
       report.cases.length > 0 &&
       report.cases.every(
         (item) =>
+          item &&
           typeof item.queryName === 'string' &&
-          (typeof item.error === 'string' || (item.report && isReport(item.report))),
+          (typeof item.error === 'string' ||
+            (item.report && !isWorkloadReport(item.report) && isReport(item.report))),
       ) &&
       report.summary !== undefined &&
       Array.isArray(report.notes)
@@ -137,10 +175,67 @@ export function isReport(value: unknown): value is ComparisonReport {
     (report.format === 'querylens/v1' || report.format === 'querylens/v2') &&
     typeof report.id === 'string' &&
     typeof report.config?.sql === 'string' &&
-    Array.isArray(report.baseline?.samples) &&
-    Array.isArray(report.candidate?.plan) &&
+    validVariant(report.baseline) &&
+    validVariant(report.candidate) &&
+    report.baseline.samples.length === report.candidate.samples.length &&
+    Number.isFinite(report.candidate.buildMs) &&
+    typeof report.environment?.sqlite === 'string' &&
+    typeof report.environment.userAgent === 'string' &&
+    typeof report.environment.sqljs === 'string' &&
+    typeof report.environment.generator === 'string' &&
+    (report.environment.seed === null || typeof report.environment.seed === 'number') &&
+    Number.isSafeInteger(report.result?.count) &&
+    Array.isArray(report.result.columns) &&
+    report.result.columns.every((column) => typeof column === 'string') &&
     Array.isArray(report.result?.rows) &&
-    Array.isArray(report.notes) &&
-    (report.writes === null || typeof report.writes?.baseline?.stats?.median === 'number')
+    report.result.rows.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.every(
+          (cell) =>
+            cell === null ||
+            typeof cell === 'string' ||
+            typeof cell === 'number' ||
+            typeof cell === 'bigint' ||
+            cell instanceof Uint8Array,
+        ),
+    ) &&
+    (report.writes === null ||
+      (validMeasurement(report.writes?.baseline) && validMeasurement(report.writes?.candidate)))
+  );
+}
+
+function validMeasurement(value?: Measurement): boolean {
+  return Boolean(
+    value &&
+    Array.isArray(value.samples) &&
+    value.samples.length &&
+    value.samples.every(Number.isFinite) &&
+    Number.isFinite(value.batch) &&
+    value.stats &&
+    [
+      value.stats.min,
+      value.stats.max,
+      value.stats.median,
+      value.stats.p95,
+      value.stats.q1,
+      value.stats.q3,
+    ].every(Number.isFinite),
+  );
+}
+function validVariant(value?: Measurement & { bytes: number; plan: PlanNode[] }): boolean {
+  return Boolean(
+    validMeasurement(value) &&
+    value &&
+    Number.isFinite(value.bytes) &&
+    Array.isArray(value.plan) &&
+    value.plan.every(
+      (node) =>
+        node &&
+        Number.isInteger(node.id) &&
+        Number.isInteger(node.parent) &&
+        typeof node.detail === 'string' &&
+        typeof node.explanation === 'string',
+    ),
   );
 }

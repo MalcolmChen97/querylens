@@ -28,15 +28,13 @@ export function parameterNames(sql: string): string[] {
   }
   return [...names];
 }
-export function validateParameters(sql: string, input: unknown = {}): Parameters {
+export function parameterValues(input: unknown): Parameters {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new Error('Parameters must be a JSON object.');
   const params = input as Parameters;
-  const names = parameterNames(validateRead(sql));
-  for (const name of names)
-    if (!Object.hasOwn(params, name)) throw new Error(`Missing parameter: ${name}.`);
   for (const [name, value] of Object.entries(params)) {
-    if (!names.includes(name)) throw new Error(`Unused parameter: ${name}.`);
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name))
+      throw new Error('Parameter names must use :name syntax.');
     if (value !== null && typeof value !== 'string' && typeof value !== 'number')
       throw new Error(`Parameter ${name} must be text, a safe number or null.`);
     if (typeof value === 'string' && value.length > 4000)
@@ -50,6 +48,17 @@ export function validateParameters(sql: string, input: unknown = {}): Parameters
       );
   }
   return { ...params };
+}
+export function validateParameters(sql: string, input: unknown = {}): Parameters {
+  const params = parameterValues(input);
+  const names = new Set(parameterNames(validateRead(sql)));
+  for (const name of names) {
+    if (!Object.hasOwn(params, name)) throw new Error(`Missing parameter: ${name}.`);
+  }
+  for (const name of Object.keys(params)) {
+    if (!names.has(name)) throw new Error(`Unused parameter: ${name}.`);
+  }
+  return params;
 }
 export function sqlBindings(params: Parameters): Record<string, string | number | null> {
   return Object.fromEntries(Object.entries(params).map(([name, value]) => [':' + name, value]));

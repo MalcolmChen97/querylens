@@ -190,6 +190,23 @@ describe('binding and workload measurement', () => {
   });
 });
 describe('versioned scenarios', () => {
+  it('enforces the file byte budget on multibyte text and validates inactive workload bindings', () => {
+    expect(() => parseScenario('語'.repeat(100001))).toThrow(/300 KB/);
+    const scenario = createScenario(config, null);
+    const settings = {
+      ...scenario.settings,
+      parameters: { value: {} },
+      workload: [
+        {
+          id: 'q',
+          name: 'Count',
+          sql: 'SELECT 1',
+          cases: [{ id: 'c', label: 'Case', frequency: 1, parameters: {} }],
+        },
+      ],
+    };
+    expect(() => parseScenario(JSON.stringify({ ...scenario, settings }))).toThrow(/safe number/);
+  });
   it('limits case counts, rejects unsafe IDs, and bounds replay index definitions', () => {
     const query = {
       id: 'q',

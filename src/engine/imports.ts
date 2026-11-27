@@ -41,34 +41,49 @@ export function parseCsv(bytes: Uint8Array, delimiter = ''): CsvPreview & { allR
   if (text.includes('\0'))
     throw new Error('This is not a text CSV/TSV file. For SQLite, select a .db or .sqlite file.');
   if (!['', ',', ';', '\t', '|'].includes(delimiter)) throw new Error('Unsupported delimiter.');
-  const parsed = Papa.parse<string[]>(text, {
+  const rows: string[][] = [];
+  let headers: string[] = [];
+  let detectedDelimiter = delimiter || ',';
+  Papa.parse<string[]>(text, {
     delimiter,
     skipEmptyLines: true,
     dynamicTyping: false,
+    step(record) {
+      const error = record.errors.find((issue) => issue.code !== 'UndetectableDelimiter');
+      if (error)
+        throw new Error(
+          `CSV parsing failed at record ${headers.length ? rows.length + 2 : 1}: ${error.message}`,
+        );
+      detectedDelimiter = record.meta.delimiter;
+      const fields = record.data;
+      if (
+        fields.length > 128 ||
+        rows.length >= 100000 ||
+        (rows.length + 1) * headers.length > 2000000
+      )
+        throw new Error('Dataset limit: 100,000 records, 128 columns and 2 million cells.');
+      if (!headers.length) {
+        headers = fields;
+        headers.forEach(validateIdentifier);
+        if (new Set(headers.map((name) => name.toLowerCase())).size !== headers.length)
+          throw new Error(
+            'Column headers must be unique. Rename duplicate headers in the source file.',
+          );
+      } else {
+        if (fields.length !== headers.length)
+          throw new Error(
+            `Record ${rows.length + 2} has ${fields.length} fields; expected ${headers.length}. Check the delimiter or quoted fields.`,
+          );
+        rows.push(fields);
+      }
+    },
   });
-  const serious = parsed.errors.filter((error) => error.code !== 'UndetectableDelimiter');
-  if (serious.length)
-    throw new Error(
-      `CSV parsing failed: ${serious[0].message}${serious[0].row === undefined ? '' : ` (record ${serious[0].row + 1})`}.`,
-    );
-  const [headers, ...rows] = parsed.data;
-  if (!headers?.length || !rows.length)
-    throw new Error('The dataset needs a header row and at least one data row.');
-  if (headers.length > 128 || rows.length > 100000 || rows.length * headers.length > 2000000)
-    throw new Error('Dataset limit: 100,000 records, 128 columns and 2 million cells.');
-  headers.forEach(validateIdentifier);
-  if (new Set(headers.map((name) => name.toLowerCase())).size !== headers.length)
-    throw new Error('Column headers must be unique. Rename duplicate headers in the source file.');
-  const mismatch = rows.findIndex((row) => row.length !== headers.length);
-  if (mismatch !== -1)
-    throw new Error(
-      `Record ${mismatch + 2} has ${rows[mismatch].length} fields; expected ${headers.length}. Check the delimiter or quoted fields.`,
-    );
+  if (!rows.length) throw new Error('The dataset needs a header row and at least one data row.');
   return {
     columns: headers.map((name, i) => ({ name, type: inferType(rows.map((row) => row[i])) })),
     rows: rows.slice(0, 8),
     count: rows.length,
-    delimiter: parsed.meta.delimiter || delimiter || ',',
+    delimiter: detectedDelimiter,
     allRows: rows,
   };
 }
@@ -76,7 +91,7 @@ export function parseCsv(bytes: Uint8Array, delimiter = ''): CsvPreview & { allR
 export function inspectSchema(db: Database): TableInfo[] {
   const objects =
     db.exec(
-      "SELECT name,type FROM sqlite_schema WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type,name",
+      "SELECT name,type FROM sqlite_schema WHERE type IN ('table','view') AND lower(name) NOT GLOB 'sqlite_*' ORDER BY type,name LIMIT 101",
     )[0]?.values ?? [];
   if (objects.length > 100) throw new Error('This workspace supports up to 100 tables and views.');
   return objects.map(([rawName, kind]) => {
@@ -135,7 +150,7 @@ export async function loadSqlite(
   const db = new SQL.Database(bytes);
   try {
     db.exec('PRAGMA trusted_schema=OFF');
-    const check = db.exec('PRAGMA quick_check')[0]?.values;
+    const check = db.exec('PRAGMA quick_check(1)')[0]?.values;
     if (check?.length !== 1 || check[0][0] !== 'ok')
       throw new Error('SQLite integrity check failed. Export a clean database and try again.');
     const asset = await describeDatabase(

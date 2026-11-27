@@ -15,8 +15,11 @@ try {
   await page.screenshot({ path: 'docs/screenshots/workload-editor.png', fullPage: true });
   await page.getByRole('button', { name: /Run comparison/ }).click();
   await page.getByRole('region', { name: 'Workload report' }).waitFor({ timeout: 30000 });
-  await page.locator('.workload-evidence').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'docs/screenshots/workload-results.png' });
+  await page.locator('.workload-impact summary').click();
+  await page.locator('.plan-changes summary').click();
+  await page
+    .getByRole('region', { name: 'Workload report' })
+    .screenshot({ path: 'docs/screenshots/workload-results.png' });
   await page.setViewportSize({ width: 390, height: 1000 });
   await page.screenshot({ path: 'docs/screenshots/workload-mobile.png', fullPage: true });
 } finally {

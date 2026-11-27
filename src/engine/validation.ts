@@ -1,6 +1,7 @@
 import type { TableInfo } from '../types';
 // Split only outside SQL strings, quoted identifiers and comments. SQLite parses the result.
 export function splitSql(source: string): string[] {
+  if (source.includes('\0')) throw new Error('SQL text cannot contain a NUL character.');
   const statements: string[] = [];
   let current = '';
   let quote = '';

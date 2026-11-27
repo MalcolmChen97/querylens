@@ -10,6 +10,6 @@ SQLite signature and quick_check validation, trusted_schema=OFF, read-only query
 
 SQLite files must be standalone and checkpointed; WAL sidecars, encryption and external extension requirements are unsupported. Only UTF-8 CSV/TSV are accepted. Review numeric types to avoid changing identifiers. SQLite INTEGER results are read losslessly using BigInt. Numeric parameter inputs must be finite and safe; use text plus SQL CAST for 64-bit input values.
 
-No secrets or environment variables are needed. Serve static assets from a trusted HTTPS origin or localhost. WebAssembly compilation may require CSP `script-src 'self' 'wasm-unsafe-eval'`; avoid general `unsafe-eval`. Validate host-specific CSP and WASM MIME settings before publishing.
+The production HTML includes a Content Security Policy that restricts page scripts, workers and network connections to the same origin, permits WebAssembly compilation, and disables forms, embedded objects and base URL overrides. Serve the static assets over HTTPS or localhost. Markdown exports keep user-provided labels on one line and size code fences to the enclosed content.
 
 Report vulnerabilities privately to the repository owner using their profile contact method. A dedicated private reporting channel should be configured when the repository is published. Do not put sensitive files in public issues.

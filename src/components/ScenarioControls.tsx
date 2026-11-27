@@ -1,6 +1,13 @@
+import customerScenario from '../../examples/customer-workload.qlens.json';
 import { useRef, useState } from 'react';
 import type { DatabaseAsset, RunConfig } from '../types';
-import { applyScenario, createScenario, parseScenario, saveScenario } from '../scenario';
+import {
+  applyScenario,
+  createScenario,
+  MAX_SCENARIO_BYTES,
+  parseScenario,
+  saveScenario,
+} from '../scenario';
 import type { Scenario } from '../scenario';
 
 export function ScenarioControls({
@@ -16,10 +23,23 @@ export function ScenarioControls({
 }) {
   const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{ scenario: Scenario; mode: 'load' | 'save' } | null>(
-    null,
+    () =>
+      new URLSearchParams(window.location.search).get('example') === 'customer-workload'
+        ? { scenario: parseScenario(JSON.stringify(customerScenario)), mode: 'load' }
+        : null,
   );
   const [error, setError] = useState('');
   const version = useRef(0);
+  function dismissPreview() {
+    version.current++;
+    setPreview(null);
+    setError('');
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('example') === 'customer-workload') {
+      url.searchParams.delete('example');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }
   return (
     <div className="scenario-controls">
       <div className="scenario-actions">
@@ -38,11 +58,15 @@ export function ScenarioControls({
             setError('');
             setPreview(null);
             try {
-              if (selected.size > 300000) throw new Error('Scenario file limit: 300 KB.');
+              if (selected.size > MAX_SCENARIO_BYTES)
+                throw new Error('Scenario file limit: 300 KB.');
               const scenario = parseScenario(await selected.text());
               if (token === version.current) setPreview({ scenario, mode: 'load' });
             } catch (cause) {
-              setError(cause instanceof Error ? cause.message : 'The scenario could not be read.');
+              if (token === version.current)
+                setError(
+                  cause instanceof Error ? cause.message : 'The scenario could not be read.',
+                );
             }
           }}
         />
@@ -52,6 +76,7 @@ export function ScenarioControls({
         <button
           disabled={disabled}
           onClick={() => {
+            version.current++;
             setError('');
             try {
               setPreview({ scenario: createScenario(config, asset), mode: 'save' });
@@ -72,14 +97,7 @@ export function ScenarioControls({
         <section className="scenario-preview" aria-label="Scenario preview">
           <div className="section-heading">
             <h2>{preview.mode === 'load' ? 'Review scenario' : 'Review export'}</h2>
-            <button
-              disabled={disabled}
-              onClick={() => {
-                version.current++;
-                setPreview(null);
-                setError('');
-              }}
-            >
+            <button disabled={disabled} onClick={dismissPreview}>
               Close preview
             </button>
           </div>
@@ -95,8 +113,7 @@ export function ScenarioControls({
               try {
                 if (preview.mode === 'save') saveScenario(preview.scenario);
                 else apply(applyScenario(preview.scenario, asset));
-                setError('');
-                setPreview(null);
+                dismissPreview();
               } catch (cause) {
                 setError(
                   cause instanceof Error ? cause.message : 'Scenario source does not match.',

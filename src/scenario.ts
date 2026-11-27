@@ -1,8 +1,9 @@
 import type { DatabaseAsset, RunConfig } from './types';
-import { validateWorkload, validateParameters } from './engine/parameters';
+import { parameterValues, validateWorkload, validateParameters } from './engine/parameters';
 import { validateRead, splitSql } from './engine/validation';
 import { GENERATOR, SEED } from './engine/dataset';
 
+export const MAX_SCENARIO_BYTES = 300000;
 export interface Scenario {
   format: 'querylens/scenario-v1';
   source:
@@ -43,10 +44,14 @@ export function createScenario(config: RunConfig, asset: DatabaseAsset | null): 
       ...(config.workload ? { workload: config.workload } : {}),
     },
   };
-  return parseScenario(JSON.stringify(result));
+  return parseScenario(JSON.stringify(result, null, 2));
 }
 export function parseScenario(text: string): Scenario {
-  if (text.length > 300000) throw new Error('Scenario limit: 300,000 characters.');
+  if (
+    text.length > MAX_SCENARIO_BYTES ||
+    new TextEncoder().encode(text).length > MAX_SCENARIO_BYTES
+  )
+    throw new Error('Scenario file limit: 300 KB of UTF-8 text.');
   let value: unknown;
   try {
     value = JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -110,7 +115,7 @@ export function parseScenario(text: string): Scenario {
   }
   validateRead(settings.sql);
   if (settings.workload === undefined) validateParameters(settings.sql, settings.parameters);
-  else if (!plain(settings.parameters)) throw new Error('Parameters must be a JSON object.');
+  else parameterValues(settings.parameters);
   return value as unknown as Scenario;
 }
 export function applyScenario(scenario: Scenario, asset: DatabaseAsset | null): RunConfig {

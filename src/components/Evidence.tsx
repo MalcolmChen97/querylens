@@ -1,3 +1,4 @@
+import { PlanChanges } from './PlanChanges';
 import { useState } from 'react';
 import { CheckCircle2, AlertTriangle, Download } from 'lucide-react';
 import type { Measurement, PlanNode, Report } from '../types';
@@ -155,10 +156,13 @@ export function Evidence({ report, stale }: { report: Report; stale: boolean }) 
         ))}
       </div>
       {tab === 'plans' && (
-        <div className="plan-comparison">
-          <Plan nodes={a.plan} title="Baseline" />
-          <Plan nodes={b.plan} title="Candidate" />
-        </div>
+        <>
+          <PlanChanges baseline={a.plan} candidate={b.plan} />
+          <div className="plan-comparison">
+            <Plan nodes={a.plan} title="Baseline" />
+            <Plan nodes={b.plan} title="Candidate" />
+          </div>
+        </>
       )}
       {tab === 'rows' && (
         <div className="rows-panel">

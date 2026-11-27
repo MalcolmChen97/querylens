@@ -48,7 +48,15 @@ function restoreReports(): ComparisonReport[] {
     return Array.isArray(stored)
       ? stored
           .filter(isReport)
-          .filter((item) => !item.source && !item.config.sessionOnly)
+          .filter(
+            (item) =>
+              !isWorkloadReport(item) &&
+              !item.source &&
+              !item.config.sourceId &&
+              !item.config.sessionOnly &&
+              !item.config.workload &&
+              !Object.keys(item.config.parameters ?? {}).length,
+          )
           .slice(0, 5)
       : [];
   } catch {
@@ -62,6 +70,9 @@ function restoreDraft(): RunConfig {
       value &&
       !value.sourceId &&
       !value.sessionOnly &&
+      !value.workload &&
+      !Object.keys(value.parameters ?? {}).length &&
+      typeof value.title === 'string' &&
       experiments.some((item) => item.id === value.experiment) &&
       typeof value.sql === 'string' &&
       typeof value.indexes === 'string' &&

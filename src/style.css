@@ -1680,3 +1680,49 @@ tbody tr:last-child th {
     font-size: 12px;
   }
 }
+
+.plan-changes,
+.plan-change-note,
+.workload-impact {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-left: 2px solid #8293ae;
+  background: #f5f7fa;
+  font-size: 0.84rem;
+}
+.plan-changes summary,
+.workload-impact summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.plan-changes ul,
+.workload-impact ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.plan-changes li,
+.workload-impact li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 4px 0;
+}
+.plan-changes code,
+.workload-impact button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workload-impact li {
+  justify-content: space-between;
+  border-top: 1px solid #d8dfe8;
+}
+.workload-impact p {
+  line-height: 1.5;
+}
+.workload-impact button {
+  color: #174da5;
+  text-align: left;
+  text-decoration: underline;
+}

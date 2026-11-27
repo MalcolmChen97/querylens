@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { WorkloadReport } from '../types';
+import { WorkloadImpact } from './WorkloadImpact';
 import { Evidence } from './Evidence';
 import { downloadReport, formatBytes, formatMs } from '../reporting';
 
@@ -44,6 +45,7 @@ export function WorkloadEvidence({ report, stale }: { report: WorkloadReport; st
         build: {formatMs(report.costs.buildMs)} ms · database{' '}
         {formatBytes(report.costs.baselineBytes)} → {formatBytes(report.costs.candidateBytes)}.
       </p>
+      <WorkloadImpact report={report} select={setSelected} />
       <div className="table-scroll">
         <table>
           <caption>
@@ -61,7 +63,7 @@ export function WorkloadEvidence({ report, stale }: { report: WorkloadReport; st
           <tbody>
             {report.cases.map((item, i) => (
               <tr
-                key={item.queryId + '-' + item.caseId}
+                key={JSON.stringify([item.queryId, item.caseId])}
                 className={selected === i ? 'selected-case' : ''}
               >
                 <th scope="row">
@@ -73,13 +75,7 @@ export function WorkloadEvidence({ report, stale }: { report: WorkloadReport; st
                 <td>{item.report ? formatMs(item.report.baseline.stats.median) : '—'}</td>
                 <td>{item.report ? formatMs(item.report.candidate.stats.median) : '—'}</td>
                 <td>
-                  {item.error
-                    ? 'Error'
-                    : !item.report?.equivalent
-                      ? 'Mismatch'
-                      : item.report.candidate.stats.median > item.report.baseline.stats.median
-                        ? 'Slower'
-                        : 'Equal results'}
+                  {item.error ? 'Error' : !item.report?.equivalent ? 'Mismatch' : 'Equal results'}
                 </td>
               </tr>
             ))}

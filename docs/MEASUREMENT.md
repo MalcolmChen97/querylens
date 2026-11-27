@@ -18,6 +18,12 @@ Case frequencies describe a chosen workload mix. They are not observed traffic u
 
 ## Interpretation
 
+**Plan changes.** Compare each raw SQLite operation description and its occurrence count across variants. If the counts agree, compare the ordered descriptions and parent positions to detect reordering or nesting changes. The original trees retain their SQLite node IDs. The comparison describes the plans returned by the same engine in one experiment.
+
+**Case contributions.** For a verified case, estimated milliseconds saved per workload mix are `(baseline median − candidate median) × frequency`. Negative values indicate added time. The panel ranks cases by absolute contribution so that a costly regression remains visible. The sum is the net estimated saving for one declared mix.
+
+**Build cost recovery.** Divide net saving by total frequency for estimated saving per read. The estimated number of reads to recover the measured build cost is `ceil(build milliseconds / saving per read)`. The estimate requires candidate index definitions, positive build time, positive case medians and positive net saving. It assumes the declared mix continues. Write maintenance, changes in data distribution and ANALYZE time are outside this calculation.
+
 Measurements describe warm, in-memory SQLite/WASM execution. They do not represent production disk I/O, network latency, concurrency or durable commits. Browser timer precision, scheduling, CPU load and background throttling affect results. Query plans describe optimizer strategy, not node timing or visited-row counts. Do not interpret a single run as a universal speedup or a reliable regression threshold.
 
 See the [case study](case-study/README.md) for a complete, rerunnable example with raw measurements and the [validation record](VALIDATION.md) for test coverage and limits.

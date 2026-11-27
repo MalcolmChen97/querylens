@@ -1,39 +1,29 @@
-# QueryLens 1.2 validation
+# Validation
 
-November 12, 2026. Windows, Node 24.19.0, npm 12.2.0. The following results were recorded locally before publication. Hosted workflow results are available in the repository Actions tab. These checks are not a user study.
+The release workflow installs from the lockfile, checks formatting, runs the engine tests, builds the application, runs Playwright against the production assets and exercises the bundle beneath `/querylens/` on a plain static server. The Pages deployment depends on that verification job. [GitHub Actions runs](https://github.com/emreedonmez/querylens/actions/workflows/checks.yml)
 
-## Checks actually run
+## Release 1.3 coverage
 
-| Check                            | Observed result                            | Evidence                                                                                                                                                                                           |
-| -------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Real SQLite engine tests         | **60 passed**                              | Imports, source isolation, stats, input limits, signed INTEGER limits, adjacent unsafe integers, Infinity vs NULL, codecs, binding, workloads, weighted formula, replay bounds and source identity |
-| Strict TypeScript + build        | **Passed**                                 | Static production build with bundled worker/WASM; no new runtime dependency                                                                                                                        |
-| Production browser tests         | **36 passed (34 full-suite + 2 targeted)** | Seventeen full-suite scenarios on Chromium/WebKit plus a targeted partial-workload cancellation check on both engines; real timeout waits included                                                 |
-| INTEGER fidelity                 | Passed in both browser engines             | Adjacent 9007199254740992 / 9007199254740993 and signed limits remain distinct in preview and tagged JSON; actual indexed-file comparison also checked in engine tests                             |
-| Workload mode                    | Passed in both engines                     | Three independently verified cases, bound parameters, explicit frequencies, aggregate recomputed from downloaded raw case medians, selected-case detail and 320px layout                           |
-| Failure handling                 | Passed                                     | Invalid case JSON disables Run; a broken query yields a case error and no aggregate. Engine tests also verify mixed valid/error cases and mismatches withholding a summary.                        |
-| Scenarios                        | Passed in both engines                     | Export preview/download, actual file re-import, review/apply without execution, bound replay, wrong-source rejection, private values absent from local storage                                     |
-| Legacy single-query/import flows | Passed                                     | All previous guided examples, SQLite/CSV inputs, conversion failures/retry, append/collision, existing indexes, history, cancellation and actual 30-second timeout/recovery                        |
-| Accessibility                    | Passed in exercised flows                  | axe WCAG tags on workload, existing reports, CSV import and imported results; skip link, focus and Ctrl+Enter remain covered                                                                       |
-| Static subdirectory              | Passed                                     | Built app, worker and WASM under /querylens/ on a plain local static fixture                                                                                                                       |
-| Formatting                       | Passed                                     | Prettier check over source and documentation                                                                                                                                                       |
-| Design detector                  | No findings                                | Mechanical interface scan over changed source                                                                                                                                                      |
-| Runtime dependency audit         | 0 known vulnerabilities                    | Advisory snapshot, not a guarantee of security                                                                                                                                                     |
+| Area                  | Checks                                                                                                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite correctness    | Existing indexes and source isolation, exact signed 64-bit results, blobs, duplicate rows, result budgets and deterministic sample generation                                                         |
+| Index decisions       | Plan renumbering, repeated operations, ordering and parent changes, signed case contributions, frequency weighting, rounded build payback, missing measurements and withheld estimates                |
+| Imports and scenarios | CSV delimiters, UTF-8, quoted multiline fields, type conversion, shape limits, SQLite schema names, file fingerprints, inactive bindings and scenario byte limits                                     |
+| Reports and storage   | JSON fidelity, Markdown fences and inline labels, source privacy, history recovery, partial workload errors and cancellation                                                                          |
+| Browser workflows     | Chromium and WebKit exercise the sample link, user review before execution, case selection, exports, real file inputs, keyboard navigation, accessibility checks, narrow layouts and timeout recovery |
 
-## Reproducible evidence
+The reference case study includes a replayable scenario, raw samples, environment metadata and the actual query plans. Browser measurements and the recorded Node measurement can differ. [Recorded case study](case-study/README.md)
 
-`scripts/case-study.mjs` was actually run against SQLite/WASM in Node. It generated `examples/customer-workload.qlens.json`, `docs/case-study/report.json` and the explanatory case study. All three cases verified equal results. The weights are explicitly illustrative, not measured customer traffic. Raw samples, plans and environment are retained; no fixed speedup is asserted as a product property.
+## Reproduce locally
 
-`scripts/capture-workload.mjs` loaded that scenario through the built app's real file input, reviewed/applied it, ran the actual workload and captured the editor, scenario preview, results and mobile view. Desktop screenshots were visually inspected. Browser timings differed from the separately recorded Node run, as expected.
+```sh
+npm ci
+npm run format:check
+npm run check
+npx playwright install chromium webkit
+npm run test:e2e
+node scripts/check-subpath.mjs
+npm audit
+```
 
-Report v2 preserves large INTEGER values as tagged JSON and reads legacy v1 reports with a warning. Workload reports use their own versioned format. The current strict .qlens.json format contains settings and source identity only; its file-based replay requires the exact loaded SHA-256. No database bytes, result rows or automatic execution accompany scenario loading.
-
-## Limits
-
-No physical phone, Firefox, real macOS Safari, screen-reader user study or public hosting environment was tested. Automated axe checks do not prove complete accessibility conformance. Real developer feedback has not yet been collected.
-
-INTEGER results are lossless; REAL arithmetic is still floating point. Parameter binding supports finite safe numbers, text and null, not native BigInt binding. Use text plus SQL CAST for exact 64-bit inputs. Legacy report precision cannot be repaired without rerunning.
-
-Weighted totals/means are calculated from independent warm case medians and declared frequencies. They are not measured concurrency, production replay time, disk latency or tail latency. Workloads share one 30-second worker budget and have no write probes. Cancellation/timeout yields no completed workload report; ordinary SQL errors appear per case and prevent aggregate claims.
-
-Files and scenario/workload settings stay local/session-only as documented. Hosted CI and deployment results should be checked separately from this local validation record.
+The browser suite uses desktop browser engines and simulated viewport sizes. Physical-device testing and screen-reader user studies are outside its coverage. Automated accessibility checks cover the exercised screens. Dependency audit results reflect the advisories available when the command runs.

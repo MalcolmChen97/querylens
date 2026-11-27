@@ -23,6 +23,16 @@ beforeAll(async () => {
 });
 
 describe('CSV preview and conversion', () => {
+  it('retains legal table names starting with sqlite when the next character is not an underscore', async () => {
+    const db = new SQL.Database();
+    try {
+      db.exec('CREATE TABLE sqliteSales(id INTEGER PRIMARY KEY AUTOINCREMENT)');
+      const asset = await loadSqlite(SQL, db.export(), 'inventory.sqlite');
+      expect(asset.info.tables.map((table) => table.name)).toEqual(['sqliteSales']);
+    } finally {
+      db.close();
+    }
+  });
   it('handles UTF-8 BOM, multiline quotes, delimiters, escaped quotes and a trailing newline', () => {
     const preview = parseCsv(
       encode(
